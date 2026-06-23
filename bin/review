@@ -66,33 +66,58 @@ PY="$(command -v python3)"
 SESSION="review-${PR}"
 RARG="-R ${REPO}"
 
-# 이미 같은 세션이 있으면 그 세션을 사용
+run() { echo "cd '$ROOT' && $PY -m pra $1; echo; echo '[$2] 종료. 창을 닫으려면 Enter'; read -r"; }
+
+# 이미 tmux 안에서 실행됐을 때: 현재 윈도우를 그 자리에서 4분할 (새 세션 안 만듦)
+split_in_place() {
+  local cur right
+  cur=$(tmux display-message -p '#{pane_id}')
+  right=$(tmux split-window -h -t "$cur" -P -F '#{pane_id}' "$(run "review $PR $RARG" claude)")
+  tmux split-window -v -t "$cur"   "$(run "info    $PR $RARG" info)"
+  tmux split-window -v -t "$right" "$(run "execute $PR $RARG $APPLY" executor)"
+  tmux select-layout tiled
+  tmux select-pane -t "$cur"
+  # 현재 패널(여기서 review를 친 그 패널)에서 data 실행
+  exec bash -lc "$(run "fetch $PR $RARG" data)"
+}
+
+# detached 세션 + 4분할 (TTY attach / --open 새 창 / CI용)
+build_session_detached() {
+  tmux new-session  -d -s "$SESSION" -n "pr${PR}" "$(run "fetch  $PR $RARG" data)"
+  tmux split-window -h -t "$SESSION"                "$(run "review $PR $RARG" claude)"
+  tmux split-window -v -t "${SESSION}:.0"           "$(run "info   $PR $RARG" info)"
+  tmux split-window -v -t "${SESSION}:.1"           "$(run "execute $PR $RARG $APPLY" executor)"
+  tmux select-layout -t "$SESSION" tiled
+  tmux set-option -t "$SESSION" mouse on >/dev/null 2>&1 || true
+}
+
+# 1) 이미 tmux 세션 안 + --open 아님 → 현재 창을 제자리에서 4분할 (한 창 안에서 본다)
+if [[ -n "${TMUX:-}" && -z "$OPEN" ]]; then
+  split_in_place   # exec로 끝남 (반환되지 않음)
+fi
+
+# 2) 같은 이름 세션이 이미 있으면 재사용
 if tmux has-session -t "$SESSION" 2>/dev/null; then
   if [[ -n "$OPEN" ]]; then
-    open_in_iterm "$SESSION" && echo "iTerm 창에서 기존 세션 $SESSION 에 attach했습니다." && exit 0
+    open_in_iterm "$SESSION" && { echo "기존 세션 $SESSION 을 새 iTerm 창에서 엽니다."; exit 0; }
   fi
   if [[ -t 1 ]]; then exec tmux attach -t "$SESSION"; fi
   echo "이미 세션이 있습니다: $SESSION (attach: tmux attach -t $SESSION)"
   exit 0
 fi
 
-run() { echo "cd '$ROOT' && $PY -m pra $1; echo; echo '[$2] 종료. 창을 닫으려면 Enter'; read -r"; }
+# 3) 새 세션 생성
+build_session_detached
 
-tmux new-session  -d -s "$SESSION" -n "pr${PR}" "$(run "fetch  $PR $RARG" data)"
-tmux split-window -h -t "$SESSION"                "$(run "review $PR $RARG" claude)"
-tmux split-window -v -t "${SESSION}:.0"           "$(run "info   $PR $RARG" info)"
-tmux split-window -v -t "${SESSION}:.1"           "$(run "execute $PR $RARG $APPLY" executor)"
-tmux select-layout -t "$SESSION" tiled
-tmux set-option -t "$SESSION" mouse on >/dev/null 2>&1 || true
-
-# --open: 새 iTerm 창 자동 오픈 / 대화형 TTY: 인라인 attach / 그 외: 세션명 안내
+# 4) 표시 방법: --open(새 창) / 대화형 TTY(현재 창을 4분할로 채움) / 그 외(안내)
 if [[ -n "$OPEN" ]]; then
   if open_in_iterm "$SESSION"; then
-    echo "iTerm 창을 열어 세션 $SESSION 에 attach했습니다. (4분할 라이브 화면)"
+    echo "새 iTerm 창에서 세션 $SESSION 을 엽니다. (4분할)"
   else
     echo "iTerm 자동 오픈 실패. 수동 attach: tmux attach -t $SESSION"
   fi
 elif [[ -t 1 ]]; then
+  # 현재 iTerm 창이 tmux 4분할 화면으로 채워진다 (한 창 안에서 본다)
   exec tmux attach -t "$SESSION"
 else
   echo "tmux 세션 생성됨: $SESSION  (attach: tmux attach -t $SESSION)"
