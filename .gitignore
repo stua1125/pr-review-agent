@@ -1,0 +1,6 @@
+.cache/
+audit/*.jsonl
+metrics.csv
+__pycache__/
+*.pyc
+.DS_Store

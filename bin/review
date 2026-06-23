@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+#
+# review <PR번호> [--apply] [-R owner/repo]
+#
+# PR 하나에 대해 tmux 세션을 띄우고 4개 패널을 병렬 실행한다:
+#   data     : GitHub 수집·정규화 (fetch)
+#   claude   : Claude 독립 리뷰 (review)
+#   info     : 리뷰어 구성/PR 요약
+#   executor : 합의 triage + 게이트 + (자동) reply/resolve (execute)
+#
+# 여러 PR을 동시에 처리하려면 각각 `review <PR>`을 실행하면 세션이 분리된다.
+set -euo pipefail
+
+PR="${1:-}"
+if [[ -z "$PR" || "$PR" == "-h" || "$PR" == "--help" ]]; then
+  echo "usage: review <PR번호> [--apply] [-R owner/repo]"
+  exit 1
+fi
+shift
+
+APPLY=""
+REPO=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --apply) APPLY="--apply"; shift;;
+    -R|--repo) REPO="$2"; shift 2;;
+    *) echo "알 수 없는 인자: $1"; exit 1;;
+  esac
+done
+
+# 대상 repo 자동 감지 (현재 디렉터리 기준, cd 이전에 수행)
+if [[ -z "$REPO" ]]; then
+  REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
+fi
+if [[ -z "$REPO" ]]; then
+  echo "repo를 감지할 수 없습니다. 대상 레포 디렉터리에서 실행하거나 -R owner/repo 를 지정하세요."
+  exit 1
+fi
+
+# 심볼릭 링크(/opt/homebrew/bin/review 등)로 실행돼도 실제 스크립트 위치를 찾는다
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -h "$SOURCE" ]]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+ROOT="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+PY="$(command -v python3)"
+SESSION="review-${PR}"
+RARG="-R ${REPO}"
+
+# 이미 같은 세션이 있으면 attach
+if tmux has-session -t "$SESSION" 2>/dev/null; then
+  exec tmux attach -t "$SESSION"
+fi
+
+run() { echo "cd '$ROOT' && $PY -m pra $1; echo; echo '[$2] 종료. 창을 닫으려면 Enter'; read -r"; }
+
+tmux new-session  -d -s "$SESSION" -n "pr${PR}" "$(run "fetch  $PR $RARG" data)"
+tmux split-window -h -t "$SESSION"                "$(run "review $PR $RARG" claude)"
+tmux split-window -v -t "${SESSION}:.0"           "$(run "info   $PR $RARG" info)"
+tmux split-window -v -t "${SESSION}:.1"           "$(run "execute $PR $RARG $APPLY" executor)"
+tmux select-layout -t "$SESSION" tiled
+tmux set-option -t "$SESSION" mouse on >/dev/null 2>&1 || true
+
+# 대화형 터미널이면 attach, 아니면(자동화/CI) 세션명만 안내
+if [[ -t 1 ]]; then
+  exec tmux attach -t "$SESSION"
+else
+  echo "tmux 세션 생성됨: $SESSION  (attach: tmux attach -t $SESSION)"
+fi

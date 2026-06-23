@@ -1,0 +1,20 @@
+{
+  "default_repo": "",
+  "confidence_threshold": 0.8,
+  "cache_dir": ".cache",
+  "audit_dir": "audit",
+  "metrics_file": "metrics.csv",
+  "ai_bots": [
+    "coderabbitai",
+    "coderabbitai[bot]",
+    "github-actions",
+    "github-actions[bot]",
+    "pr-agent",
+    "qodo-merge-pro[bot]",
+    "sonarcloud[bot]"
+  ],
+  "enable_claude": true,
+  "enable_pr_agent": false,
+  "claude_model": "",
+  "reply_footer": ""
+}
