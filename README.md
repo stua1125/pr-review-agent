@@ -53,7 +53,7 @@ gh auth login && gh auth refresh -s repo         # (필요 시) 로그인 + reso
 ### Claude Code 채팅에서 (권장)
 
 ```
-/review-pr 1234            (또는 "1234번 PR 리뷰해줘, ennoia-server-framework")
+/review-pr 1234            (또는 "1234번 PR 리뷰해줘, <레포명>")
 ```
 
 → Claude가 파이프라인을 돌려 **한 덩어리 요약**(코멘트별 판단·확신도·답변 초안 + Claude 단독 발견)을
@@ -63,13 +63,13 @@ gh auth login && gh auth refresh -s repo         # (필요 시) 로그인 + reso
 
 ```bash
 # dry-run (GitHub 변경 없음)
-python -m pra run 1234 -R wanteddev/ennoia-server-framework
+python -m pra run 1234 -R wanteddev/<repo>
 
 # PR 생성 직후 호출 → CodeRabbit 리뷰가 달릴 때까지 대기 후 진행 (최대 10분)
-python -m pra run 1234 -R wanteddev/ennoia-server-framework --wait
+python -m pra run 1234 -R wanteddev/<repo> --wait
 
 # 고신뢰 AI-bot 코멘트 자동 reply+resolve
-python -m pra execute 1234 -R wanteddev/ennoia-server-framework --apply
+python -m pra execute 1234 -R wanteddev/<repo> --apply
 
 # 단계별
 python -m pra fetch 1234 -R owner/repo
