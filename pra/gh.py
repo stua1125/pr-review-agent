@@ -58,6 +58,12 @@ def fetch_diff(repo, pr):
     return _run(["gh", "pr", "diff", str(pr), "-R", repo])
 
 
+def fetch_issue_comments(repo, pr):
+    """PR 레벨(이슈) 코멘트 목록. CodeRabbit 요약 코멘트가 여기 달린다."""
+    out = _run(["gh", "pr", "view", str(pr), "-R", repo, "--json", "comments"])
+    return json.loads(out).get("comments", [])
+
+
 def fetch_checks(repo, pr):
     """CI 체크 상태. 체크가 없으면 빈 리스트."""
     try:

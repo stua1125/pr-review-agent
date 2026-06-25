@@ -12,9 +12,48 @@ from . import config, gh, llm, util
 
 
 # --------------------------------------------------------------------------
+# 0) WAIT: CodeRabbit 리뷰가 달릴 때까지 폴링 (PR 생성 직후 호출용)
+# --------------------------------------------------------------------------
+def wait_for_coderabbit(repo, pr, cfg):
+    """CodeRabbit 리뷰 완료를 감지할 때까지 폴링.
+
+    완료 신호: coderabbitai 요약 코멘트에 완료 마커(Actionable comments posted: /
+    No actionable comments were generated)가 포함되면 완료로 본다.
+    폴백: 봇 리뷰 스레드 수가 직전 폴링과 동일하면(안정화) 완료로 간주.
+    timeout 시 현재 상태로 진행(False 반환).
+    """
+    interval = cfg.get("poll_interval", 15)
+    timeout = cfg.get("poll_timeout", 600)
+    markers = cfg.get("coderabbit_done_markers", [])
+    start = time.time()
+    prev = -1
+    while True:
+        comments = gh.fetch_issue_comments(repo, pr)
+        for c in comments:
+            login = (c.get("author") or {}).get("login")
+            if config.is_ai_bot(login, cfg) and any(m in c.get("body", "") for m in markers):
+                print("[wait] CodeRabbit 리뷰 완료 감지 ({}s)".format(int(time.time() - start)))
+                return True
+        threads = gh.fetch_threads(repo, pr)
+        bot = [t for t in threads if config.is_ai_bot(t["author"], cfg)]
+        if bot and len(bot) == prev:
+            print("[wait] 봇 스레드 안정화 — 진행 ({}건)".format(len(bot)))
+            return True
+        prev = len(bot)
+        if time.time() - start > timeout:
+            print("[wait] timeout({}s) — 현재 상태로 진행".format(timeout))
+            return False
+        print("[wait] CodeRabbit 대기 중... ({}s, 봇 스레드 {})".format(
+            int(time.time() - start), len(bot)))
+        time.sleep(interval)
+
+
+# --------------------------------------------------------------------------
 # 1) FETCH: GitHub에서 수집 → 정규화
 # --------------------------------------------------------------------------
-def cmd_fetch(repo, pr, cfg):
+def cmd_fetch(repo, pr, cfg, wait=False):
+    if wait:
+        wait_for_coderabbit(repo, pr, cfg)
     meta = gh.fetch_meta(repo, pr)
     diff = gh.fetch_diff(repo, pr)
     checks = gh.fetch_checks(repo, pr)
@@ -283,8 +322,8 @@ def _append_metrics(cfg, row):
 # --------------------------------------------------------------------------
 # RUN: 단일 프로세스로 전체 파이프라인 (테스트/CI용)
 # --------------------------------------------------------------------------
-def cmd_run(repo, pr, cfg, apply=False):
-    cmd_fetch(repo, pr, cfg)
+def cmd_run(repo, pr, cfg, apply=False, wait=False):
+    cmd_fetch(repo, pr, cfg, wait=wait)
     cmd_review(repo, pr, cfg)
     cmd_triage(repo, pr, cfg)
     return cmd_execute(repo, pr, cfg, apply=apply)

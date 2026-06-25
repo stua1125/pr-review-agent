@@ -16,5 +16,11 @@
   "enable_claude": true,
   "enable_pr_agent": false,
   "claude_model": "",
-  "reply_footer": ""
+  "reply_footer": "",
+  "poll_interval": 15,
+  "poll_timeout": 600,
+  "coderabbit_done_markers": [
+    "Actionable comments posted:",
+    "No actionable comments were generated"
+  ]
 }

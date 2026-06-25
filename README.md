@@ -32,6 +32,22 @@ gh auth refresh -s repo              # resolve에 Contents read/write 필요
 
 Claude Code(`claude` CLI)가 로그인돼 있어야 한다. 추가 API 키 불필요.
 
+## 팀원 설치 (배포)
+
+각 팀원이 자기 머신에서 1회 설치한다. 도구에는 비밀값이 없고, 각자 **자신의** gh/claude
+자격증명으로 동작한다(작성자 계정을 쓰지 않는다). 리뷰 대상 레포는 clone하지 않아도 된다 —
+`gh` API로 diff/코멘트를 가져온다.
+
+```bash
+git clone <이 레포 URL> ~/Dev/pr-review-agent   # 위치는 자유
+cd ~/Dev/pr-review-agent
+./install.sh                                     # 의존성 확인 + review-pr 스킬 설치(clone 경로 자동 주입)
+gh auth login && gh auth refresh -s repo         # (필요 시) 로그인 + resolve 권한
+```
+
+전제: 팀원이 ① 이 레포에 접근 가능(공개 또는 collaborator), ② 대상 PR 레포 접근 권한,
+③ Claude Code 구독 보유. 셋 다 각자 계정 기준이다.
+
 ## 사용
 
 ### Claude Code 채팅에서 (권장)
@@ -48,6 +64,9 @@ Claude Code(`claude` CLI)가 로그인돼 있어야 한다. 추가 API 키 불�
 ```bash
 # dry-run (GitHub 변경 없음)
 python -m pra run 1234 -R wanteddev/ennoia-server-framework
+
+# PR 생성 직후 호출 → CodeRabbit 리뷰가 달릴 때까지 대기 후 진행 (최대 10분)
+python -m pra run 1234 -R wanteddev/ennoia-server-framework --wait
 
 # 고신뢰 AI-bot 코멘트 자동 reply+resolve
 python -m pra execute 1234 -R wanteddev/ennoia-server-framework --apply

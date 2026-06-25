@@ -36,13 +36,16 @@ def main(argv=None):
         if name in ("execute", "run"):
             sp.add_argument("--apply", action="store_true",
                             help="실제 reply/resolve 수행 (생략 시 dry-run)")
+        if name in ("fetch", "run"):
+            sp.add_argument("--wait", action="store_true",
+                            help="CodeRabbit 리뷰가 달릴 때까지 폴링 후 진행")
 
     args = p.parse_args(argv)
     cfg = config.load()
     repo = _resolve_repo(args, cfg)
 
     if args.cmd == "fetch":
-        pipeline.cmd_fetch(repo, args.pr, cfg)
+        pipeline.cmd_fetch(repo, args.pr, cfg, wait=args.wait)
     elif args.cmd == "review":
         pipeline.cmd_review(repo, args.pr, cfg)
     elif args.cmd == "triage":
@@ -50,7 +53,7 @@ def main(argv=None):
     elif args.cmd == "execute":
         pipeline.cmd_execute(repo, args.pr, cfg, apply=args.apply)
     elif args.cmd == "run":
-        pipeline.cmd_run(repo, args.pr, cfg, apply=args.apply)
+        pipeline.cmd_run(repo, args.pr, cfg, apply=args.apply, wait=args.wait)
     elif args.cmd == "info":
         pipeline.cmd_info(repo, args.pr, cfg)
 
