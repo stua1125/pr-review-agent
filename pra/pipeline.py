@@ -24,27 +24,34 @@ def wait_for_coderabbit(repo, pr, cfg):
     """
     interval = cfg.get("poll_interval", 15)
     timeout = cfg.get("poll_timeout", 600)
+    grace = cfg.get("wait_grace_seconds", 60)
     markers = cfg.get("coderabbit_done_markers", [])
     start = time.time()
     prev = -1
     while True:
         comments = gh.fetch_issue_comments(repo, pr)
-        for c in comments:
-            login = (c.get("author") or {}).get("login")
-            if config.is_ai_bot(login, cfg) and any(m in c.get("body", "") for m in markers):
-                print("[wait] CodeRabbit 리뷰 완료 감지 ({}s)".format(int(time.time() - start)))
-                return True
+        cr_comments = [c for c in comments
+                       if config.is_ai_bot((c.get("author") or {}).get("login"), cfg)]
+        # 완료 마커 → 즉시 진행
+        if any(any(m in c.get("body", "") for m in markers) for c in cr_comments):
+            print("[wait] CodeRabbit 리뷰 완료 감지 ({}s)".format(int(time.time() - start)))
+            return True
         threads = gh.fetch_threads(repo, pr)
         bot = [t for t in threads if config.is_ai_bot(t["author"], cfg)]
+        elapsed = time.time() - start
+        # CodeRabbit 활동이 전혀 없고 grace 경과 → 미설정/안 옴으로 보고 진행
+        if not cr_comments and not bot and elapsed > grace:
+            print("[wait] CodeRabbit 활동 없음 ({}s) — 대기 종료, 진행".format(int(elapsed)))
+            return False
+        # 봇 스레드 수 안정화 → 완료로 간주
         if bot and len(bot) == prev:
             print("[wait] 봇 스레드 안정화 — 진행 ({}건)".format(len(bot)))
             return True
         prev = len(bot)
-        if time.time() - start > timeout:
+        if elapsed > timeout:
             print("[wait] timeout({}s) — 현재 상태로 진행".format(timeout))
             return False
-        print("[wait] CodeRabbit 대기 중... ({}s, 봇 스레드 {})".format(
-            int(time.time() - start), len(bot)))
+        print("[wait] CodeRabbit 대기 중... ({}s, 봇 스레드 {})".format(int(elapsed), len(bot)))
         time.sleep(interval)
 
 

@@ -17,6 +17,8 @@
   "enable_pr_agent": false,
   "claude_model": "",
   "reply_footer": "",
+  "wait_default": true,
+  "wait_grace_seconds": 60,
   "poll_interval": 15,
   "poll_timeout": 600,
   "coderabbit_done_markers": [

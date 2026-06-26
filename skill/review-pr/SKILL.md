@@ -16,20 +16,19 @@ description: PR 셀프리뷰를 Claude Code 세션(채팅) 안에서 처리한�
 - PR 번호 (필수). 없으면 사용자에게 묻는다.
 - repo (owner/repo). PR 번호만으로는 모호하므로 확정한다:
   - 사용자가 명시 → 사용. 직전 대화에서 확정됨 → 사용. 둘 다 없으면 묻는다. (GitHub org `wanteddev`)
-- `--wait` 여부: PR을 막 생성한 직후라 CodeRabbit 리뷰가 아직 안 달렸으면 `--wait`를 붙인다.
-
 ## 2. 실행 (dry-run)
 
-도구 디렉터리에서 전체 파이프라인을 dry-run으로 돌린다(GitHub 변경 없음):
+도구 디렉터리에서 전체 파이프라인을 dry-run으로 돌린다(GitHub 변경 없음). **기본적으로
+CodeRabbit 리뷰 완료까지 대기**한다(이미 끝났으면 즉시 진행, CodeRabbit 활동이 없으면 약 60초 후 진행, 최대 10분):
 
 ```bash
 cd __PRA_HOME__ && python -m pra run <PR번호> -R <owner/repo>
 ```
 
-PR 생성 직후라 CodeRabbit을 기다려야 하면 `--wait`를 붙인다(완료 감지 후 진행, 최대 10분):
+대기 없이 지금 상태로 바로 보고 싶으면 `--no-wait`:
 
 ```bash
-cd __PRA_HOME__ && python -m pra run <PR번호> -R <owner/repo> --wait
+cd __PRA_HOME__ && python -m pra run <PR번호> -R <owner/repo> --no-wait
 ```
 
 같은 PR 재실행으로 stale 캐시가 우려되면 먼저 비운다:

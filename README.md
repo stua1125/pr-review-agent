@@ -62,11 +62,12 @@ gh auth login && gh auth refresh -s repo         # (필요 시) 로그인 + reso
 ### CLI 직접 (텍스트 출력)
 
 ```bash
-# dry-run (GitHub 변경 없음)
+# dry-run (GitHub 변경 없음). 기본적으로 CodeRabbit 리뷰 완료까지 대기 후 진행
+#  - 이미 완료면 즉시 / CodeRabbit 활동 없으면 ~60초 후 진행 / 최대 10분
 python -m pra run 1234 -R wanteddev/<repo>
 
-# PR 생성 직후 호출 → CodeRabbit 리뷰가 달릴 때까지 대기 후 진행 (최대 10분)
-python -m pra run 1234 -R wanteddev/<repo> --wait
+# 대기 없이 현재 상태로 바로 진행
+python -m pra run 1234 -R wanteddev/<repo> --no-wait
 
 # 고신뢰 AI-bot 코멘트 자동 reply+resolve
 python -m pra execute 1234 -R wanteddev/<repo> --apply

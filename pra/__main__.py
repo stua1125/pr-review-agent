@@ -37,12 +37,18 @@ def main(argv=None):
             sp.add_argument("--apply", action="store_true",
                             help="실제 reply/resolve 수행 (생략 시 dry-run)")
         if name in ("fetch", "run"):
-            sp.add_argument("--wait", action="store_true",
-                            help="CodeRabbit 리뷰가 달릴 때까지 폴링 후 진행")
+            sp.add_argument("--wait", dest="wait", action="store_true", default=None,
+                            help="CodeRabbit 리뷰 완료까지 대기 (기본 on)")
+            sp.add_argument("--no-wait", dest="wait", action="store_false",
+                            help="대기 없이 즉시 진행")
 
     args = p.parse_args(argv)
     cfg = config.load()
     repo = _resolve_repo(args, cfg)
+
+    # wait: 플래그 미지정 시 config의 wait_default 사용
+    if hasattr(args, "wait"):
+        args.wait = cfg.get("wait_default", True) if args.wait is None else args.wait
 
     if args.cmd == "fetch":
         pipeline.cmd_fetch(repo, args.pr, cfg, wait=args.wait)

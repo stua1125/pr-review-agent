@@ -17,6 +17,8 @@ _DEFAULTS = {
     "enable_pr_agent": False,
     "claude_model": "",
     "reply_footer": "",
+    "wait_default": True,
+    "wait_grace_seconds": 60,
     "poll_interval": 15,
     "poll_timeout": 600,
     "coderabbit_done_markers": [
